@@ -7,6 +7,17 @@ import {
   playTile,
   startNextRound,
 } from "./domino.mjs";
+import {
+  choosePhoneBotMove,
+  createPhoneGame,
+  drawPhoneTile,
+  getOpenArms,
+  getPlayableMoves,
+  passPhoneTurn,
+  playPhoneTile,
+  scoreOpenArms,
+  startNextPhoneRound,
+} from "./phone365.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const homeScreen = $("#home-screen");
@@ -18,6 +29,9 @@ let game = null;
 let selectedTileId = null;
 let aiTimer = null;
 let toastTimer = null;
+let gameMode = "101";
+let phoneGame = null;
+let phoneDifficulty = "orta";
 
 function pipMarkup(value) {
   const positions = {
@@ -59,13 +73,34 @@ function renderScores() {
 }
 
 function renderBoard() {
+  if (gameMode === "phone365") {
+    renderPhoneBoard();
+    return;
+  }
   $("#stock-count").textContent = `Ehtiyat · ${game.stock.length}`;
   $("#domino-chain").innerHTML = game.board.map((tile) => tileMarkup(tile)).join("");
   $("#domino-chain").scrollLeft = $("#domino-chain").scrollWidth;
 }
 
+function renderPhoneBoard() {
+  $("#stock-count").textContent = `Ehtiyat · ${phoneGame.stock.length}`;
+  const arms = getOpenArms(phoneGame);
+  const opening = phoneGame.opening ? tileMarkup(phoneGame.opening.tile, "phone-opening") : "";
+  $("#domino-chain").innerHTML = `
+    <div class="phone-board">
+      ${arms.map((arm) => `<span class="phone-arm phone-arm-${arm.direction}" title="${arm.direction}: ${arm.value}">${arm.value}</span>`).join("")}
+      <span class="phone-center">${opening || '<span class="phone-empty">Telefon</span>'}</span>
+    </div>
+    <div class="phone-placement">${phoneGame.placed.slice(1).map((item) => tileMarkup(item.tile)).join("")}</div>`;
+  $("#domino-chain").scrollLeft = $("#domino-chain").scrollWidth;
+}
+
 function renderActions() {
   const actions = $("#table-actions");
+  if (gameMode === "phone365") {
+    renderPhoneActions(actions);
+    return;
+  }
   const player = game.players[game.currentPlayer];
   const playable = getPlayableTiles(game);
   if (game.status === "roundOver" || game.status === "matchOver") {
@@ -128,8 +163,101 @@ function renderActions() {
   actions.innerHTML = '<span class="action-hint">Oynamaq üçün əlindəki daşa toxun</span>';
 }
 
+function renderPhoneActions(actions) {
+  const player = phoneGame.players[phoneGame.currentPlayer];
+  if (phoneGame.status === "roundOver" || phoneGame.status === "matchOver") {
+    const winner = phoneGame.players[phoneGame.roundWinner];
+    const message = phoneGame.status === "matchOver"
+      ? `${winner.name} oyunu ${winner.score} xalla qazandı!`
+      : `${winner.name} bu əli ${phoneGame.roundPoints} xalla qazandı`;
+    actions.innerHTML = `<div class="round-result"><strong>${message}</strong>
+      ${phoneGame.status === "roundOver"
+        ? '<button class="primary-button phone-next-round">Növbəti əl →</button>'
+        : '<button class="primary-button phone-new-game">Yenidən oyna →</button>'}</div>`;
+    actions.querySelector(".phone-next-round")?.addEventListener("click", () => {
+      phoneGame = startNextPhoneRound(phoneGame);
+      game = phoneGame;
+      selectedTileId = null;
+      render();
+      runPhoneBotIfNeeded();
+    });
+    actions.querySelector(".phone-new-game")?.addEventListener("click", () => {
+      phoneGame = createPhoneGame(playerCount);
+      game = phoneGame;
+      selectedTileId = null;
+      render();
+      runPhoneBotIfNeeded();
+    });
+    return;
+  }
+  if (!player.isHuman) {
+    actions.innerHTML = '<div class="bot-thinking"><span class="thinking-dots">•••</span> Rəqib fikirləşir</div>';
+    return;
+  }
+  if (selectedTileId) {
+    const tile = player.hand.find((item) => item.id === selectedTileId);
+    const moves = tile
+      ? getPlayableMoves(phoneGame).filter((move) => move.tile.id === selectedTileId)
+      : [];
+    actions.innerHTML = `<span class="action-hint">İstiqaməti seç</span>
+      ${["north", "east", "south", "west"].map((direction) => `
+        <button class="end-button phone-arm-button" data-direction="${direction}"
+          ${moves.some((move) => move.direction === direction) ? "" : "disabled"}>
+          ${direction === "north" ? "↑" : direction === "east" ? "→" : direction === "south" ? "↓" : "←"}
+          ${direction === "north" ? "Şimal" : direction === "east" ? "Şərq" : direction === "south" ? "Cənub" : "Qərb"}
+        </button>`).join("")}`;
+    actions.querySelectorAll(".phone-arm-button:not(:disabled)").forEach((button) => {
+      button.addEventListener("click", () => safely(() => {
+        phoneGame = playPhoneTile(phoneGame, selectedTileId, button.dataset.direction);
+        game = phoneGame;
+        selectedTileId = null;
+        afterPhoneAction();
+      }));
+    });
+    return;
+  }
+  if (getPlayableMoves(phoneGame).length === 0 && phoneGame.stock.length > 0) {
+    actions.innerHTML = '<button class="secondary-button phone-draw-button">Daş götür <span>＋</span></button>';
+    actions.querySelector(".phone-draw-button").addEventListener("click", () => safely(() => {
+      const tile = drawPhoneTile(phoneGame);
+      showToast(`${tile.a}–${tile.b} daşı götürdün`);
+      render();
+    }));
+    return;
+  }
+  if (getPlayableMoves(phoneGame).length === 0) {
+    actions.innerHTML = '<button class="secondary-button phone-pass-button">Gedişi ötür <span>→</span></button>';
+    actions.querySelector(".phone-pass-button").addEventListener("click", () => safely(() => {
+      phoneGame = passPhoneTurn(phoneGame);
+      game = phoneGame;
+      afterPhoneAction();
+    }));
+    return;
+  }
+  actions.innerHTML = '<span class="action-hint">Oynamaq üçün əlindəki daşa toxun</span>';
+}
+
 function renderHand() {
   const player = game.players[0];
+  if (gameMode === "phone365") {
+    const playableIds = new Set(getPlayableMoves(phoneGame).map((move) => move.tile.id));
+    $("#hand-count").textContent = player.hand.length;
+    $("#hand").innerHTML = player.hand.map((tile) => {
+      const playable = phoneGame.currentPlayer === 0 && playableIds.has(tile.id);
+      const selected = tile.id === selectedTileId;
+      return `<button class="hand-tile ${playable ? "playable" : ""} ${selected ? "selected" : ""}"
+        data-tile-id="${tile.id}" aria-label="${tile.a} və ${tile.b}${playable ? ", oynamaq olar" : ""}"
+        ${game.currentPlayer !== 0 || !playable || phoneGame.status !== "playing" ? "disabled" : ""}>
+        ${tileMarkup(tile)}</button>`;
+    }).join("");
+    $("#hand").querySelectorAll(".hand-tile:not(:disabled)").forEach((button) => {
+      button.addEventListener("click", () => {
+        selectedTileId = selectedTileId === button.dataset.tileId ? null : button.dataset.tileId;
+        render();
+      });
+    });
+    return;
+  }
   $("#hand-count").textContent = player.hand.length;
   $("#hand").innerHTML = player.hand.map((tile) => {
     const playable = game.currentPlayer === 0 && (getPlayableEnds(game, tile).left || getPlayableEnds(game, tile).right);
@@ -150,6 +278,9 @@ function renderHand() {
 function renderTurn() {
   const current = game.players[game.currentPlayer];
   const label = $("#turn-label");
+  const targetLabel = $("#game-target-label");
+  if (gameMode === "phone365") targetLabel.innerHTML = `365 HƏDƏF • <span id="round-label">${game.roundNumber}-Cİ ƏL</span>`;
+  else targetLabel.innerHTML = `101 XAL • <span id="round-label">${game.roundNumber}-Cİ ƏL</span>`;
   if (game.status === "roundOver" || game.status === "matchOver") {
     label.textContent = "Əl başa çatdı";
   } else if (current.isHuman) {
@@ -157,7 +288,9 @@ function renderTurn() {
   } else {
     label.textContent = `Növbə ${current.name}-də`;
   }
-  $("#round-label").textContent = `${game.roundNumber}-Cİ ƏL`;
+  $("#round-label").textContent = gameMode === "phone365"
+    ? `${game.roundNumber}-Cİ ƏL · ${game.target} HƏDƏF`
+    : `${game.roundNumber}-Cİ ƏL`;
 }
 
 function render() {
@@ -180,6 +313,12 @@ function afterAction() {
   selectedTileId = null;
   render();
   runBotIfNeeded();
+}
+
+function afterPhoneAction() {
+  selectedTileId = null;
+  render();
+  runPhoneBotIfNeeded();
 }
 
 function runBotIfNeeded() {
@@ -211,13 +350,43 @@ function runBotIfNeeded() {
   }, 720);
 }
 
+function runPhoneBotIfNeeded() {
+  clearTimeout(aiTimer);
+  if (!phoneGame || phoneGame.status !== "playing" || phoneGame.players[phoneGame.currentPlayer].isHuman) return;
+  render();
+  aiTimer = setTimeout(() => {
+    safely(() => {
+      const move = choosePhoneBotMove(phoneGame, phoneDifficulty);
+      if (move) {
+        phoneGame = playPhoneTile(phoneGame, move.tile.id, move.direction);
+        game = phoneGame;
+        afterPhoneAction();
+      } else if (phoneGame.stock.length > 0) {
+        drawPhoneTile(phoneGame);
+        render();
+        runPhoneBotIfNeeded();
+      } else {
+        phoneGame = passPhoneTurn(phoneGame);
+        game = phoneGame;
+        afterPhoneAction();
+      }
+    });
+  }, 720);
+}
+
 function startGame() {
-  game = createGame(playerCount);
+  if (gameMode === "phone365") {
+    phoneGame = createPhoneGame(playerCount);
+    game = phoneGame;
+  } else {
+    game = createGame(playerCount);
+  }
   selectedTileId = null;
   homeScreen.classList.add("hidden");
   gameScreen.classList.remove("hidden");
   render();
-  runBotIfNeeded();
+  if (gameMode === "phone365") runPhoneBotIfNeeded();
+  else runBotIfNeeded();
 }
 
 document.querySelectorAll(".player-option").forEach((button) => {
@@ -229,6 +398,38 @@ document.querySelectorAll(".player-option").forEach((button) => {
       option.setAttribute("aria-pressed", String(selected));
     });
   });
+
+  document.querySelectorAll(".mode-option").forEach((button) => {
+    button.addEventListener("click", () => {
+      gameMode = button.dataset.mode;
+      document.querySelectorAll(".mode-option").forEach((option) => {
+        const selected = option === button;
+        option.classList.toggle("selected", selected);
+        option.setAttribute("aria-pressed", String(selected));
+      });
+      $("#difficulty-options").classList.toggle("hidden", gameMode !== "phone365");
+      $(".hero h1").innerHTML = gameMode === "phone365"
+        ? "Telefonu aç!<br><span>365-ə çat!</span>"
+        : "Bir daş da<br><span>qoy!</span>";
+      $(".hero-copy").textContent = gameMode === "phone365"
+        ? "Dörd istiqamətdən oyna, açıq ucları 5-in qatına çevir və 365-ə çat."
+        : "101-ə ilk çatan ol. Əlini qur, rəqibləri oxu, oyunun dadını çıxar.";
+      $(".setup-note").textContent = gameMode === "phone365"
+        ? "İnternetsiz oynanır · Hesab 365 xaldadır"
+        : "İnternetsiz oynanır · Hesab 101 xal üzərindədir";
+    });
+  });
+
+  document.querySelectorAll(".difficulty-option").forEach((button) => {
+    button.addEventListener("click", () => {
+      phoneDifficulty = button.dataset.difficulty;
+      document.querySelectorAll(".difficulty-option").forEach((option) => {
+        const selected = option === button;
+        option.classList.toggle("selected", selected);
+        option.setAttribute("aria-pressed", String(selected));
+      });
+    });
+  });
 });
 
 $("#start-button").addEventListener("click", startGame);
@@ -237,7 +438,32 @@ $("#exit-button").addEventListener("click", () => {
   gameScreen.classList.add("hidden");
   homeScreen.classList.remove("hidden");
 });
-$("#rules-button").addEventListener("click", () => rulesDialog.showModal());
+$("#rules-button").addEventListener("click", () => {
+  const heading = rulesDialog.querySelector(".dialog-heading h2");
+  const list = rulesDialog.querySelector("ol");
+  const note = rulesDialog.querySelector(".rules-note");
+  if (gameMode === "phone365") {
+    heading.textContent = "Telefon 365 necə oynanır?";
+    list.innerHTML = `
+      <li>28 daş qarışdırılır. 2 nəfərə 7, 3 və 4 nəfərə 5 daş paylanır.</li>
+      <li>Ən böyük qoşa daş telefon kimi açılır və dörd istiqamətə yerləşir.</li>
+      <li>Ucların dəyərləri cəmi 5-in qatıdırsa, həmin xal oyunçuya yazılır.</li>
+      <li>Hesab 365-ə çatan qalibdir. Tam olaraq 35-ə çatan dərhal oyunu qazanır.</li>
+      <li>Raund sonu rəqiblərin əlindəki xallar 5-ə yuvarlaqlaşdırılıb qalibə yazılır.</li>
+      <li>Daş qalmayıbsa və gediş mümkün deyilsə, bütün gedişlər bağlı olduğu halda ən az xalı olan qalib olur.</li>`;
+    note.textContent = "Bu müstəqil MVP qaydalarıdır: qoşa açılış, açıq ucların 5 qatları, raund sonunda qalan xalların ən yaxına yuvarlaqlaşdırılması və 365 hədəfi istifadə olunur.";
+  } else {
+    heading.textContent = "101 necə oynanır?";
+    list.innerHTML = `
+      <li>Hər oyunçuya 7 daş paylanır. Ən böyük qoşa ilə oyun açılır.</li>
+      <li>Daşı zəncirin ucundakı eyni rəqəmə calaq et. İstənilən ucdan başlaya bilərsən.</li>
+      <li>Uyğun daşın yoxdursa, oynaya bilən daş çıxanadək ehtiyatdan götür.</li>
+      <li>Əlini bitirəndə rəqiblərin əlində qalan xallar sənə yazılır. 101-ə çatan qalibdir.</li>
+      <li>Heç kim gediş edə bilməyəndə, əlində ən az xal qalan oyunçu əl qalibidir.</li>`;
+    note.textContent = "Bəzi məclislərdə qaydalar fərqlənir. Bu versiyada ən böyük qoşa ilə açılış və qalibə rəqiblərin qalan xallarının yazılması tətbiq edilir.";
+  }
+  rulesDialog.showModal();
+});
 document.querySelectorAll(".close-dialog").forEach((button) => {
   button.addEventListener("click", () => rulesDialog.close());
 });

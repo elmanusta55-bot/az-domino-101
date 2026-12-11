@@ -34,6 +34,14 @@
         </div>
 
         <div class="setup-card">
+          <div class="mode-options" role="group" aria-label="Oyun rejimi">
+            <button class="mode-option selected" data-mode="101" aria-pressed="true">
+              <strong>101</strong><span>DOMİNO</span>
+            </button>
+            <button class="mode-option" data-mode="phone365" aria-pressed="false">
+              <strong>365</strong><span>TELEFON</span>
+            </button>
+          </div>
           <div class="card-heading">
             <div>
               <p class="eyebrow">OYUNU QUR</p>
@@ -52,6 +60,11 @@
               <strong>4</strong><span>oyunçu</span>
             </button>
           </div>
+          <div class="difficulty-options hidden" id="difficulty-options" role="group" aria-label="Bot çətinlik səviyyəsi">
+            <button class="difficulty-option" data-difficulty="asan">Asan</button>
+            <button class="difficulty-option selected" data-difficulty="orta" aria-pressed="true">Orta</button>
+            <button class="difficulty-option" data-difficulty="çətin" aria-pressed="false">Çətin</button>
+          </div>
           <button class="primary-button" id="start-button">
             Oyuna başla <span aria-hidden="true">→</span>
           </button>
@@ -63,7 +76,7 @@
       <section class="screen game-screen hidden" id="game-screen">
         <div class="game-heading">
           <div>
-            <p class="eyebrow">101 XAL • <span id="round-label">1-Cİ ƏL</span></p>
+            <p class="eyebrow" id="game-target-label">101 XAL • <span id="round-label">1-Cİ ƏL</span></p>
             <h1>Oyun gedir</h1>
           </div>
           <button class="text-button" id="exit-button">Çıxış</button>
