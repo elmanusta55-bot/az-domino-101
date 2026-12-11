@@ -148,6 +148,7 @@ export function playPhoneTile(state, tileId, direction) {
     state.arms[direction] = { tile: placed, value: placed.a };
   }
   player.hand.splice(tileIndex, 1);
+  state.lastPlacedId = tile.id;
 
   const moveScore = scoreOpenArms(state);
   state.lastMovePoints = moveScore.points;

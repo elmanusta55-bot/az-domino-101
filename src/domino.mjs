@@ -121,6 +121,7 @@ export function playTile(state, tileId, end) {
     state.board.push(placed);
   }
   player.hand.splice(tileIndex, 1);
+  state.lastPlacedId = tile.id;
 
   if (player.hand.length === 0) return finishRound(state, player.id);
   return completeTurn(state);

@@ -18,6 +18,7 @@ import {
   scoreOpenArms,
   startNextPhoneRound,
 } from "./phone365.mjs";
+import { calculateSnakeLayout } from "./layout.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const homeScreen = $("#home-screen");
@@ -47,8 +48,8 @@ function pipMarkup(value) {
   )).join("");
 }
 
-function tileMarkup(tile, className = "") {
-  return `<span class="tile ${className}" aria-label="${tile.a} və ${tile.b}">
+function tileMarkup(tile, className = "", style = "") {
+  return `<span class="tile ${className}" ${style ? `style="${style}"` : ""} aria-label="${tile.a} və ${tile.b}">
     <span class="tile-half">${pipMarkup(tile.a)}</span>
     <span class="tile-divider"></span>
     <span class="tile-half">${pipMarkup(tile.b)}</span>
@@ -62,6 +63,106 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), 2400);
 }
 
+const boardViews = new WeakMap();
+
+function getBoardView(viewport) {
+  if (boardViews.has(viewport)) return boardViews.get(viewport);
+  const state = { scale: 1, tx: 0, ty: 0, pointers: new Map(), gesture: null };
+  boardViews.set(viewport, state);
+  return state;
+}
+
+function applyBoardTransform(viewport) {
+  const state = getBoardView(viewport);
+  const stage = viewport.querySelector(".chain-stage");
+  if (!stage) return;
+  stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+}
+
+function fitBoardToViewport(viewport) {
+  const stage = viewport.querySelector(".chain-stage");
+  if (!stage) return;
+  const state = getBoardView(viewport);
+  const tiles = [...stage.querySelectorAll(".snake-tile")];
+  if (tiles.length === 0) return;
+  const positions = tiles.map((tile) => ({
+    left: Number.parseFloat(tile.style.left) - Number.parseFloat(tile.style.width) / 2,
+    top: Number.parseFloat(tile.style.top) - Number.parseFloat(tile.style.height) / 2,
+    right: Number.parseFloat(tile.style.left) + Number.parseFloat(tile.style.width) / 2,
+    bottom: Number.parseFloat(tile.style.top) + Number.parseFloat(tile.style.height) / 2,
+  }));
+  const bounds = {
+    left: Math.min(...positions.map((item) => item.left)),
+    top: Math.min(...positions.map((item) => item.top)),
+    right: Math.max(...positions.map((item) => item.right)),
+    bottom: Math.max(...positions.map((item) => item.bottom)),
+  };
+  const availableWidth = Math.max(120, viewport.clientWidth - 24);
+  const availableHeight = Math.max(120, viewport.clientHeight - 24);
+  const scale = Math.min(
+    availableWidth / Math.max(1, bounds.right - bounds.left),
+    availableHeight / Math.max(1, bounds.bottom - bounds.top),
+    1,
+  );
+  state.scale = Math.max(.45, scale);
+  state.tx = (viewport.clientWidth - (bounds.right - bounds.left) * state.scale) / 2 - bounds.left * state.scale;
+  state.ty = (viewport.clientHeight - (bounds.bottom - bounds.top) * state.scale) / 2 - bounds.top * state.scale;
+  applyBoardTransform(viewport);
+}
+
+function setupBoardPanZoom(viewport) {
+  const state = getBoardView(viewport);
+  if (viewport.dataset.panZoomReady === "true") return;
+  viewport.dataset.panZoomReady = "true";
+  viewport.classList.add("panzoom");
+
+  const pointerDistance = () => {
+    const points = [...state.pointers.values()];
+    if (points.length < 2) return 0;
+    return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+  };
+
+  viewport.addEventListener("pointerdown", (event) => {
+    viewport.setPointerCapture(event.pointerId);
+    state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (state.pointers.size === 1) {
+      state.gesture = { tx: state.tx, ty: state.ty, x: event.clientX, y: event.clientY };
+    } else if (state.pointers.size === 2) {
+      state.gesture = { scale: state.scale, distance: pointerDistance() };
+    }
+  });
+  viewport.addEventListener("pointermove", (event) => {
+    if (!state.pointers.has(event.pointerId)) return;
+    state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (state.pointers.size === 1 && state.gesture) {
+      state.tx = state.gesture.tx + event.clientX - state.gesture.x;
+      state.ty = state.gesture.ty + event.clientY - state.gesture.y;
+    } else if (state.pointers.size === 2 && state.gesture?.distance) {
+      const distance = pointerDistance();
+      state.scale = Math.max(.45, Math.min(2.5, state.gesture.scale * distance / state.gesture.distance));
+    }
+    applyBoardTransform(viewport);
+  });
+  const endPointer = (event) => {
+    state.pointers.delete(event.pointerId);
+    if (state.pointers.size === 1) {
+      const point = [...state.pointers.values()][0];
+      state.gesture = { tx: state.tx, ty: state.ty, x: point.x, y: point.y };
+    } else {
+      state.gesture = null;
+    }
+  };
+  viewport.addEventListener("pointerup", endPointer);
+  viewport.addEventListener("pointercancel", endPointer);
+  viewport.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    state.scale = Math.max(.45, Math.min(2.5, state.scale * (event.deltaY > 0 ? .9 : 1.1)));
+    applyBoardTransform(viewport);
+  }, { passive: false });
+  const observer = new ResizeObserver(() => fitBoardToViewport(viewport));
+  observer.observe(viewport);
+}
+
 function renderScores() {
   $("#score-row").innerHTML = game.players.map((player, index) => `
     <div class="score-card ${index === game.currentPlayer && game.status === "playing" ? "active" : ""}">
@@ -69,6 +170,7 @@ function renderScores() {
       <span class="player-name">${player.name}</span>
       <strong>${player.score}<small> xal</small></strong>
       <span class="tile-count">${player.isHuman ? `${player.hand.length} daş` : `${player.hand.length} daş qalıb`}</span>
+      ${player.isHuman ? "" : `<span class="opponent-backs" aria-label="${player.hand.length} gizli rəqib daşı">${Array.from({ length: Math.min(player.hand.length, 7) }, () => '<i></i>').join("")}</span>`}
     </div>`).join("");
 }
 
@@ -78,8 +180,21 @@ function renderBoard() {
     return;
   }
   $("#stock-count").textContent = `Ehtiyat · ${game.stock.length}`;
-  $("#domino-chain").innerHTML = game.board.map((tile) => tileMarkup(tile)).join("");
-  $("#domino-chain").scrollLeft = $("#domino-chain").scrollWidth;
+  const viewport = $("#domino-chain");
+  const layout = calculateSnakeLayout(game.board.length, 720, 400);
+  viewport.innerHTML = `<div class="chain-stage">${game.board.map((tile, index) => {
+    const position = layout.positions[index];
+    const doubleClass = tile.a === tile.b ? "double-tile" : "";
+    const lastClass = tile.id === game.lastPlacedId ? "last-placed" : "";
+    const isDouble = tile.a === tile.b;
+    const renderedWidth = isDouble && position.rotation === 0 ? 30 : position.width;
+    const renderedHeight = isDouble && position.rotation === 0 ? 54 : position.height;
+    const rotation = position.rotation + (isDouble && position.rotation === 0 ? 90 : 0);
+    const style = `left:${position.x}px;top:${position.y}px;width:${renderedWidth}px;height:${renderedHeight}px;transform:translate(-50%,-50%) rotate(${rotation}deg);`;
+    return tileMarkup(tile, `snake-tile ${doubleClass} ${lastClass}`, style);
+  }).join("")}</div>`;
+  setupBoardPanZoom(viewport);
+  requestAnimationFrame(() => fitBoardToViewport(viewport));
 }
 
 function renderPhoneBoard() {
