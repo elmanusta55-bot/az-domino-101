@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#102b26">
+    <meta name="description" content="Kompüterə qarşı Azərbaycan dilində 101 domino oyna.">
+    <title>AZ Domino 101</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="AZ Domino 101 ana səhifə">
+          <span class="brand-mark" aria-hidden="true">101</span>
+          <span>AZ <strong>DOMİNO</strong></span>
+        </a>
+        <button class="icon-button" id="rules-button" aria-label="Qaydalar" title="Qaydalar">?</button>
+      </header>
+
+      <section class="screen home-screen" id="home-screen">
+        <div class="hero">
+          <p class="eyebrow">MƏHƏLLƏ AB-HAVASI, TELEFONUNDA</p>
+          <h1>Bir daş da<br><span>qoy!</span></h1>
+          <p class="hero-copy">101-ə ilk çatan ol. Əlini qur, rəqibləri oxu, oyunun dadını çıxar.</p>
+          <div class="hero-table" aria-hidden="true">
+            <div class="hero-tile"><i></i><i></i><b></b><i></i><i></i><i></i></div>
+            <span class="hero-dash"></span>
+            <div class="hero-tile hero-double"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <span class="hero-dash"></span>
+            <div class="hero-tile"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+
+        <div class="setup-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">OYUNU QUR</p>
+              <h2>Masa neçə nəfərlik olsun?</h2>
+            </div>
+            <span class="online-tag"><span></span> SƏN + BOTLAR</span>
+          </div>
+          <div class="player-options" role="group" aria-label="Oyunçu sayı">
+            <button class="player-option selected" data-players="2" aria-pressed="true">
+              <strong>2</strong><span>oyunçu</span>
+            </button>
+            <button class="player-option" data-players="3" aria-pressed="false">
+              <strong>3</strong><span>oyunçu</span>
+            </button>
+            <button class="player-option" data-players="4" aria-pressed="false">
+              <strong>4</strong><span>oyunçu</span>
+            </button>
+          </div>
+          <button class="primary-button" id="start-button">
+            Oyuna başla <span aria-hidden="true">→</span>
+          </button>
+          <p class="setup-note">İnternetsiz oynanır · Hesab 101 xal üzərindədir</p>
+        </div>
+        <footer class="home-footer"><span>♧</span> Dost məclisinin oyunu <span>♧</span></footer>
+      </section>
+
+      <section class="screen game-screen hidden" id="game-screen">
+        <div class="game-heading">
+          <div>
+            <p class="eyebrow">101 XAL • <span id="round-label">1-Cİ ƏL</span></p>
+            <h1>Oyun gedir</h1>
+          </div>
+          <button class="text-button" id="exit-button">Çıxış</button>
+        </div>
+        <div class="score-row" id="score-row"></div>
+        <div class="table-panel">
+          <div class="table-meta">
+            <span class="stock-count" id="stock-count"></span>
+            <span id="turn-label" role="status" aria-live="polite"></span>
+          </div>
+          <div class="domino-chain" id="domino-chain" aria-label="Oyun daşları"></div>
+          <div class="table-actions" id="table-actions"></div>
+        </div>
+        <div class="hand-section">
+          <div class="hand-heading">
+            <h2>Sənin daşların <span id="hand-count"></span></h2>
+            <span class="hint-label">Daşa toxun, ucu seç</span>
+          </div>
+          <div class="hand" id="hand" aria-label="Əlindəki daşlar"></div>
+        </div>
+        <div class="game-footer">Daş yoxdursa götür · Gediş yoxdursa ötür</div>
+      </section>
+    </main>
+
+    <dialog class="rules-dialog" id="rules-dialog">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">QISA BƏLƏDÇİ</p><h2>101 necə oynanır?</h2></div>
+        <button class="icon-button close-dialog" aria-label="Bağla">×</button>
+      </div>
+      <ol>
+        <li>Hər oyunçuya 7 daş paylanır. Ən böyük qoşa ilə oyun açılır.</li>
+        <li>Daşı zəncirin ucundakı eyni rəqəmə calaq et. İstənilən ucdan başlaya bilərsən.</li>
+        <li>Uyğun daşın yoxdursa, oynaya bilən daş çıxanadək ehtiyatdan götür.</li>
+        <li>Əlini bitirəndə rəqiblərin əlində qalan xallar sənə yazılır. 101-ə çatan qalibdir.</li>
+        <li>Heç kim gediş edə bilməyəndə, əlində ən az xal qalan oyunçu əl qalibidir.</li>
+      </ol>
+      <p class="rules-note">Bəzi məclislərdə qaydalar fərqlənir. Bu versiyada ən böyük qoşa ilə açılış və qalibə rəqiblərin qalan xallarının yazılması tətbiq edilir.</p>
+      <button class="primary-button close-dialog">Başa düşdüm</button>
+    </dialog>
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>
