@@ -8,6 +8,13 @@ import {
   startNextRound,
 } from "./domino.mjs";
 import { db, auth, initFirebaseAuth } from "./firebase.mjs";
+import {
+  observeOnlineUser,
+  createOnlineRoom,
+  joinOnlineRoom,
+  subscribeToRoom,
+  pushOnlineGameState
+} from "./online.mjs";
 
 import {
   choosePhoneBotMove,
