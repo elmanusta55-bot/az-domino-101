@@ -49,6 +49,60 @@ initFirebaseAuth((user) => {
     console.log("Onlayn sistem hazırdır:", user.uid);
   }
 });
+let activeOnlineCode = null;
+let activeOnlineRole = null;
+let unsubscribeRoom = null;
+
+observeOnlineUser((user) => {
+  const statusEl = document.getElementById("onlineStatusText");
+  if (statusEl) {
+    statusEl.textContent = user ? "Onlayn hazırdır" : "Oflayn";
+  }
+});
+
+const createBtn = document.getElementById("createOnlineRoomBtn");
+const joinBtn = document.getElementById("joinOnlineRoomBtn");
+const codeInput = document.getElementById("onlineRoomCodeInput");
+const infoEl = document.getElementById("onlineRoomInfo");
+
+if (createBtn) {
+  createBtn.addEventListener("click", async () => {
+    try {
+      const res = await createOnlineRoom({ playerName: "Oyunçu 1", mode: "101" });
+      activeOnlineCode = res.code;
+      activeOnlineRole = res.role;
+      if (infoEl) infoEl.textContent = `Otaq kodu: ${res.code} — rəqib gözlənilir...`;
+      if (unsubscribeRoom) unsubscribeRoom();
+      unsubscribeRoom = subscribeToRoom(res.code, (data) => {
+        if (data.status === "playing" && infoEl) {
+          infoEl.textContent = `Otaq ${res.code}: ${data.guestName || "Rəqib"} qoşuldu!`;
+        }
+      });
+    } catch (err) {
+      if (infoEl) infoEl.textContent = err.message;
+    }
+  });
+}
+
+if (joinBtn) {
+  joinBtn.addEventListener("click", async () => {
+    try {
+      const res = await joinOnlineRoom({ code: codeInput?.value, playerName: "Oyunçu 2" });
+      activeOnlineCode = res.code;
+      activeOnlineRole = res.role;
+      if (infoEl) infoEl.textContent = `Otaq ${res.code}-ə qoşuldun!`;
+      if (unsubscribeRoom) unsubscribeRoom();
+      unsubscribeRoom = subscribeToRoom(res.code, (data) => {
+        if (data.gameState) {
+          console.log("Rəqibdən gələn oyun vəziyyəti:", data.gameState);
+        }
+      });
+    } catch (err) {
+      if (infoEl) infoEl.textContent = err.message;
+    }
+  });
+}
+
 
 
 function pipMarkup(value) {
