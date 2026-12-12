@@ -83,6 +83,7 @@ h1, h2, p { margin-top: 0; }
 .score-card.active { border-color: rgba(211,239,118,.65); background: rgba(211,239,118,.1); }
 .player-avatar { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; background: rgba(211,239,118,.14); color: var(--lime); font-size: 7px; font-weight: 800; }
 .player-name { overflow: hidden; color: #dce5da; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.team-name { grid-column: 1 / -1; color: var(--lime); font-size: 8px; font-weight: 700; }
 .score-card strong { grid-column: 1 / -1; margin-top: 2px; font-size: 17px; }
 .score-card strong small { color: #aab9ae; font-size: 8px; font-weight: 500; }
 .tile-count { grid-column: 1 / -1; overflow: hidden; color: #9fb0a3; text-overflow: ellipsis; white-space: nowrap; font-size: 8px; }
@@ -92,6 +93,7 @@ h1, h2, p { margin-top: 0; }
 .domino-chain { position: relative; min-height: 170px; height: 210px; overflow: hidden; touch-action: none; user-select: none; border-radius: 12px; }
 .domino-chain.panzoom { cursor: grab; }
 .domino-chain.panzoom:active { cursor: grabbing; }
+.domino-chain.drop-ready { outline: 2px dashed rgba(211,239,118,.72); outline-offset: -5px; background-color: rgba(211,239,118,.035); }
 .chain-stage { position: absolute; left: 0; top: 0; width: 720px; height: 400px; transform-origin: 0 0; pointer-events: none; }
 .snake-tile { position: absolute; flex: none; border: 1px solid #ecebdc; border-radius: 7px; background: linear-gradient(145deg,#fffef3,#dedfc9); box-shadow: 0 5px 8px rgba(3,18,14,.42),inset 0 0 0 1px rgba(16,52,42,.05); transition: transform .18s ease,filter .18s ease; pointer-events: none; }
 .snake-tile.double-tile { border-color: #d9edaa; box-shadow:0 5px 9px rgba(3,18,14,.42),0 0 0 2px rgba(211,239,118,.12); }

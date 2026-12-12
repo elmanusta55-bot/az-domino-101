@@ -22,9 +22,11 @@ function stateWith(board, hands, currentPlayer = 0) {
       id,
       name: id === 0 ? "Sən" : `Bot ${id}`,
       isHuman: id === 0,
+      team: hands.length === 4 ? id % 2 : id,
       hand,
       score: 0,
     })),
+    teamScores: hands.length === 4 ? [0, 0] : hands.map(() => 0),
     stock: [],
     placed: board.map((tile) => ({ tile })),
     currentPlayer,
@@ -159,10 +161,32 @@ test("reaching exactly 35 is an instant win", () => {
     [[{ id: "1-6", a: 1, b: 6 }], []],
   );
   state.players[0].score = 25;
+  state.teamScores = [25, 0];
   playPhoneTile(state, "1-6", "left");
   assert.equal(state.status, "matchOver");
   assert.equal(state.matchWinner, 0);
   assert.equal(state.players[0].score, 35);
+});
+
+test("four-player 2v2 play shares match points with the teammate", () => {
+  const state = stateWith(
+    [{ id: "1-4", a: 1, b: 4 }],
+    [
+      [{ id: "1-6", a: 1, b: 6 }],
+      [],
+      [],
+      [],
+    ],
+  );
+  state.players.forEach((player) => { player.team = player.id % 2; });
+  state.teamScores = [0, 0];
+  state.players[0].score = 20;
+  state.players[2].score = 5;
+  state.teamScores = [25, 0];
+  playPhoneTile(state, "1-6", "left");
+  assert.equal(state.players[0].score, 30);
+  assert.equal(state.teamScores[0], 35);
+  assert.equal(state.status, "matchOver");
 });
 
 test("rounds remaining pip total to nearest five", () => {

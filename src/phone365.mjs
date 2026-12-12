@@ -60,6 +60,7 @@ export function createPhoneGame(playerCount = 2, random = Math.random, scores = 
     id: index,
     name: index === 0 ? "Sən" : `Bot ${index}`,
     isHuman: index === 0,
+    team: playerCount === 4 ? index % 2 : index,
     hand: drawPile.splice(0, deal).sort((left, right) => left.a - right.a || left.b - right.b),
     score: scores[index] ?? 0,
   }));
@@ -75,6 +76,9 @@ export function createPhoneGame(playerCount = 2, random = Math.random, scores = 
   const state = {
     mode: "phone365",
     players,
+    teamScores: playerCount === 4
+      ? [players[0].score + players[2].score, players[1].score + players[3].score]
+      : players.map((player) => player.score),
     stock: drawPile,
     placed: [{ tile: { ...opener.tile } }],
     currentPlayer: (opener.playerIndex + 1) % playerCount,
@@ -91,8 +95,12 @@ export function createPhoneGame(playerCount = 2, random = Math.random, scores = 
   const openingScore = scoreOpenEnds(state);
   state.lastPlacedId = opener.tile.id;
   state.lastMovePoints = openingScore.points;
-  if (openingScore.points > 0) players[opener.playerIndex].score += openingScore.points;
-  if (players[opener.playerIndex].score === 35 || players[opener.playerIndex].score >= PHONE_TARGET) {
+  if (openingScore.points > 0) {
+    players[opener.playerIndex].score += openingScore.points;
+    state.teamScores[players[opener.playerIndex].team] += openingScore.points;
+  }
+  const openingTeamScore = state.teamScores[players[opener.playerIndex].team];
+  if (openingTeamScore === 35 || openingTeamScore >= PHONE_TARGET) {
     state.roundPoints = openingScore.points;
     state.roundWinner = opener.playerIndex;
     state.matchWinner = opener.playerIndex;
@@ -156,16 +164,19 @@ export function playPhoneTile(state, tileId, end) {
 
   const moveScore = scoreOpenEnds(state);
   state.lastMovePoints = moveScore.points;
-  if (moveScore.points > 0) player.score += moveScore.points;
+  if (moveScore.points > 0) {
+    player.score += moveScore.points;
+    state.teamScores[player.team] += moveScore.points;
+  }
 
-  if (player.score === 35) {
+  if (state.teamScores[player.team] === 35) {
     state.roundPoints = moveScore.points;
     state.roundWinner = player.id;
     state.matchWinner = player.id;
     state.status = "matchOver";
     return state;
   }
-  if (player.score >= state.target) {
+  if (state.teamScores[player.team] >= state.target) {
     state.roundPoints = moveScore.points;
     state.roundWinner = player.id;
     state.matchWinner = player.id;
@@ -174,12 +185,13 @@ export function playPhoneTile(state, tileId, end) {
   }
   if (player.hand.length === 0) {
     const remaining = state.players.reduce((sum, opponent, index) => (
-      index === player.id ? sum : sum + roundToFive(handPips(opponent.hand))
+      opponent.team === player.team ? sum : sum + roundToFive(handPips(opponent.hand))
     ), 0);
     player.score += remaining;
+    state.teamScores[player.team] += remaining;
     state.roundPoints = remaining;
     state.roundWinner = player.id;
-    state.matchWinner = player.score >= state.target ? player.id : null;
+    state.matchWinner = state.teamScores[player.team] >= state.target ? player.id : null;
     state.status = state.matchWinner === null ? "roundOver" : "matchOver";
     return state;
   }
@@ -204,18 +216,20 @@ export function passPhoneTurn(state) {
 
   const allBlocked = state.players.every((_, index) => getPlayableMoves(state, index).length === 0);
   if (allBlocked) {
-    const winner = state.players.reduce((best, player) => {
-      const pips = handPips(player.hand);
-      return pips < best.pips ? { id: player.id, pips } : best;
-    }, { id: 0, pips: Infinity });
-    const winnerPlayer = state.players[winner.id];
+    const teamPips = state.teamScores.map((_, team) => state.players
+      .filter((player) => player.team === team)
+      .reduce((sum, player) => sum + handPips(player.hand), 0));
+    const winningTeam = teamPips.indexOf(Math.min(...teamPips));
+    const winnerPlayer = state.players.find((player) => player.team === winningTeam);
+    const winner = { id: winnerPlayer.id };
     const remaining = state.players.reduce((sum, opponent, index) => (
-      index === winner.id ? sum : sum + roundToFive(handPips(opponent.hand))
+      opponent.team === winnerPlayer.team ? sum : sum + roundToFive(handPips(opponent.hand))
     ), 0);
     winnerPlayer.score += remaining;
+    state.teamScores[winnerPlayer.team] += remaining;
     state.roundPoints = remaining;
     state.roundWinner = winner.id;
-    state.matchWinner = winnerPlayer.score >= state.target ? winner.id : null;
+    state.matchWinner = state.teamScores[winnerPlayer.team] >= state.target ? winner.id : null;
     state.status = state.matchWinner === null ? "roundOver" : "matchOver";
     return state;
   }

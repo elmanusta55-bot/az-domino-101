@@ -33,6 +33,7 @@ node --test
 
 - **DOMİNO 101:** mövcud 101 mühərriki və qaydaları qorunur.
 - **TELEFON 365:** ayrıca `src/phone365.mjs` mühərriki, 28 daşlıq dəst, 2 nəfərdə 7 / 3-4 nəfərdə 5 daş, 2|3 ilə üstün açılış (yoxdursa 1|1–6|6), adi sol-sağ zəncir, bazardan bir-bir daş götürüb oynana biləni seçmək, açıq iki ucun 5 qatları, 35 ani qələbə və 365 hədəfi tətbiq edir.
+- Hər iki rejimdə dörd oyunçu 2-yə-2 komanda hesabı ilə oynaya bilər.
 
 Telefon 365 yerli məclislərdə fərqli ev qaydaları ehtiva edə bilər. Cari MVP yekun raund xallarını rəqiblərin qalan daşlarının 5-ə ən yaxın yuvarlaqlaşdırılması kimi hesablayır.
 
@@ -43,4 +44,5 @@ Telefon 365 yerli məclislərdə fərqli ev qaydaları ehtiva edə bilər. Cari 
 - Masa görüş sahəsi bir barmaqla sürüşdürülür və mouse təkəri/iki barmaq pinchi ilə yaxınlaşdırılır.
 - Render döngəsindən sonra son qoyulan daş ekranın orta görünən hissəsinə uyğunlaşır.
 - Rəqib daşları yalnız gizli arxa tərəflər və qalan daş sayı kimi göstərilir.
+- Oynana bilən daşı toxunaraq seçmək, uyğun uc təkdirsə avtomatik qoymaq və daşı masaya sürükləyib buraxmaq mümkündür.
 - Mobil, planşet və masaüstü üçün 5/10/15/20/25/28-daşlıq yerləşdirmə testləri mövcuddur.

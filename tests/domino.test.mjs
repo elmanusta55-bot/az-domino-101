@@ -76,6 +76,7 @@ test("awards the opponents' remaining pips and ends the match at 101", () => {
   game.currentPlayer = 0;
   game.board = [{ id: "0-0", a: 0, b: 0 }];
   game.players[0].score = 98;
+  game.teamScores = [98, 0];
 
   playTile(game, "0-1", "right");
 
@@ -98,4 +99,23 @@ test("the lowest-pip player wins a blocked hand", () => {
   assert.equal(game.status, "roundOver");
   assert.equal(game.roundWinner, 0);
   assert.equal(game.roundPoints, 7);
+});
+
+test("four-player 2v2 scores only opposing hands toward the shared team total", () => {
+  const game = createGame(4, () => 0.5);
+  game.players[0].hand = [{ id: "0-1", a: 0, b: 1 }];
+  game.players[1].hand = [{ id: "1-1", a: 1, b: 1 }];
+  game.players[2].hand = [{ id: "6-6", a: 6, b: 6 }];
+  game.players[3].hand = [{ id: "0-2", a: 0, b: 2 }];
+  game.players[0].score = 97;
+  game.teamScores = [97, 0];
+  game.currentPlayer = 0;
+  game.board = [{ id: "0-0", a: 0, b: 0 }];
+
+  playTile(game, "0-1", "right");
+
+  assert.equal(game.roundPoints, 4);
+  assert.equal(game.players[0].score, 101);
+  assert.equal(game.teamScores[0], 101);
+  assert.equal(game.matchWinner, 0);
 });

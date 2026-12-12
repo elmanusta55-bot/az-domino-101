@@ -31,6 +31,8 @@ let toastTimer = null;
 let gameMode = "101";
 let phoneGame = null;
 let phoneDifficulty = "orta";
+let draggingTileId = null;
+let suppressTileClickUntil = 0;
 
 function pipMarkup(value) {
   const positions = {
@@ -161,15 +163,116 @@ function setupBoardPanZoom(viewport) {
   observer.observe(viewport);
 }
 
+function getTileEnds(tileId) {
+  if (gameMode === "phone365") {
+    return getPlayableMoves(phoneGame)
+      .filter((move) => move.tile.id === tileId)
+      .map((move) => move.end);
+  }
+  const tile = game.players[game.currentPlayer].hand.find((item) => item.id === tileId);
+  if (!tile) return [];
+  const ends = getPlayableEnds(game, tile);
+  return ["left", "right"].filter((end) => ends[end]);
+}
+
+function getOpenValues() {
+  if (gameMode === "phone365") {
+    const first = phoneGame.placed[0]?.tile;
+    const last = phoneGame.placed.at(-1)?.tile;
+    return first && last ? { left: first.a, right: last.b } : null;
+  }
+  if (!game?.board.length) return null;
+  return { left: game.board[0].a, right: game.board.at(-1).b };
+}
+
+function playMove(tileId, end) {
+  if (gameMode === "phone365") {
+    phoneGame = playPhoneTile(phoneGame, tileId, end);
+    game = phoneGame;
+    afterPhoneAction();
+  } else {
+    game = playTile(game, tileId, end);
+    afterAction();
+  }
+}
+
+function selectHandTile(tileId) {
+  safely(() => {
+    const legalEnds = getTileEnds(tileId);
+    const openValues = getOpenValues();
+    if (legalEnds.length === 1 || (
+      legalEnds.length === 2 && openValues && openValues.left === openValues.right
+    )) {
+      playMove(tileId, legalEnds[0] ?? "right");
+      return;
+    }
+    selectedTileId = selectedTileId === tileId ? null : tileId;
+    render();
+  });
+}
+
+function getDropEnd(tileId, event, viewport) {
+  const legalEnds = getTileEnds(tileId);
+  if (legalEnds.length === 1) return legalEnds[0];
+  if (legalEnds.length === 0) return null;
+  const openValues = getOpenValues();
+  if (openValues?.left === openValues?.right) return "right";
+  const tiles = viewport.querySelectorAll(".snake-tile");
+  if (tiles.length < 2) {
+    const bounds = tiles[0]?.getBoundingClientRect();
+    return bounds && event.clientX > bounds.left + bounds.width / 2 ? "right" : "left";
+  }
+  const centers = [tiles[0], tiles[tiles.length - 1]].map((tile) => {
+    const bounds = tile.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  });
+  const distance = (point) => Math.hypot(point.x - event.clientX, point.y - event.clientY);
+  return distance(centers[0]) <= distance(centers[1]) ? "left" : "right";
+}
+
+function setupBoardDrop(viewport) {
+  if (viewport.dataset.dropReady === "true") return;
+  viewport.dataset.dropReady = "true";
+  viewport.addEventListener("dragover", (event) => {
+    if (!draggingTileId) return;
+    event.preventDefault();
+    viewport.classList.add("drop-ready");
+  });
+  viewport.addEventListener("dragleave", (event) => {
+    if (!viewport.contains(event.relatedTarget)) viewport.classList.remove("drop-ready");
+  });
+  viewport.addEventListener("drop", (event) => {
+    event.preventDefault();
+    viewport.classList.remove("drop-ready");
+    const tileId = event.dataTransfer?.getData("text/plain") || draggingTileId;
+    if (!tileId) return;
+    const end = getDropEnd(tileId, event, viewport);
+    draggingTileId = null;
+    suppressTileClickUntil = Date.now() + 700;
+    if (end) safely(() => playMove(tileId, end));
+  });
+}
+
 function renderScores() {
-  $("#score-row").innerHTML = game.players.map((player, index) => `
-    <div class="score-card ${index === game.currentPlayer && game.status === "playing" ? "active" : ""}">
-      <span class="player-avatar">${player.isHuman ? "SƏN" : "B" + index}</span>
-      <span class="player-name">${player.name}</span>
-      <strong>${player.score}<small> xal</small></strong>
-      <span class="tile-count">${player.isHuman ? `${player.hand.length} daş` : `${player.hand.length} daş qalıb`}</span>
-      ${player.isHuman ? "" : `<span class="opponent-backs" aria-label="${player.hand.length} gizli rəqib daşı">${Array.from({ length: Math.min(player.hand.length, 7) }, () => '<i></i>').join("")}</span>`}
-    </div>`).join("");
+  const teams = game.players.length === 4;
+  $("#score-row").innerHTML = game.players.map((player, index) => {
+    const teamName = `Komanda ${player.team === 0 ? "A" : "B"}`;
+    const score = teams ? game.teamScores[player.team] : player.score;
+    return `
+      <div class="score-card ${index === game.currentPlayer && game.status === "playing" ? "active" : ""}">
+        <span class="player-avatar">${player.isHuman ? "SƏN" : "B" + index}</span>
+        <span class="player-name">${player.name}</span>
+        ${teams ? `<span class="team-name">${teamName}</span>` : ""}
+        <strong>${score}<small> xal${teams ? " · komanda" : ""}</small></strong>
+        <span class="tile-count">${player.isHuman ? `${player.hand.length} daş` : `${player.hand.length} daş qalıb`}</span>
+        ${player.isHuman ? "" : `<span class="opponent-backs" aria-label="${player.hand.length} gizli rəqib daşı">${Array.from({ length: Math.min(player.hand.length, 7) }, () => '<i></i>').join("")}</span>`}
+      </div>`;
+  }).join("");
+}
+
+function winnerLabel(players, index) {
+  const winner = players[index];
+  return players.length === 4 ? `Komanda ${winner.team === 0 ? "A" : "B"}` : winner.name;
 }
 
 function renderBoard() {
@@ -179,6 +282,7 @@ function renderBoard() {
   }
   $("#stock-count").textContent = `Ehtiyat · ${game.stock.length}`;
   const viewport = $("#domino-chain");
+  setupBoardDrop(viewport);
   const layout = calculateSnakeLayout(game.board.length, 720, 400);
   viewport.innerHTML = `<div class="chain-stage">${game.board.map((tile, index) => {
     const position = layout.positions[index];
@@ -199,6 +303,7 @@ function renderPhoneBoard() {
   $("#stock-count").textContent = `Ehtiyat · ${phoneGame.stock.length}`;
   const placedTiles = phoneGame.placed;
   const viewport = $("#domino-chain");
+  setupBoardDrop(viewport);
   if (placedTiles.length === 0) {
     viewport.replaceChildren();
     return;
@@ -228,9 +333,10 @@ function renderActions() {
   const playable = getPlayableTiles(game);
   if (game.status === "roundOver" || game.status === "matchOver") {
     const winner = game.players[game.roundWinner];
+    const winnerName = winnerLabel(game.players, game.roundWinner);
     const message = game.status === "matchOver"
-      ? `${winner.name} oyunu ${winner.score} xalla qazandı!`
-      : `${winner.name} bu əli qazandı · +${game.roundPoints} xal`;
+      ? `${winnerName} oyunu ${game.players.length === 4 ? game.teamScores[winner.team] : winner.score} xalla qazandı!`
+      : `${winnerName} bu əli qazandı · +${game.roundPoints} xal`;
     actions.innerHTML = `<div class="round-result"><strong>${message}</strong>
       ${game.status === "roundOver" ? '<button class="primary-button next-round">Növbəti əl →</button>' : '<button class="primary-button new-game">Yenidən oyna →</button>'}</div>`;
     actions.querySelector(".next-round")?.addEventListener("click", () => {
@@ -290,9 +396,10 @@ function renderPhoneActions(actions) {
   const player = phoneGame.players[phoneGame.currentPlayer];
   if (phoneGame.status === "roundOver" || phoneGame.status === "matchOver") {
     const winner = phoneGame.players[phoneGame.roundWinner];
+    const winnerName = winnerLabel(phoneGame.players, phoneGame.roundWinner);
     const message = phoneGame.status === "matchOver"
-      ? `${winner.name} oyunu ${winner.score} xalla qazandı!`
-      : `${winner.name} bu əli ${phoneGame.roundPoints} xalla qazandı`;
+      ? `${winnerName} oyunu ${phoneGame.players.length === 4 ? phoneGame.teamScores[winner.team] : winner.score} xalla qazandı!`
+      : `${winnerName} bu əli ${phoneGame.roundPoints} xalla qazandı`;
     actions.innerHTML = `<div class="round-result"><strong>${message}</strong>
       ${phoneGame.status === "roundOver"
         ? '<button class="primary-button phone-next-round">Növbəti əl →</button>'
@@ -322,14 +429,14 @@ function renderPhoneActions(actions) {
     const moves = tile
       ? getPlayableMoves(phoneGame).filter((move) => move.tile.id === selectedTileId)
       : [];
-      actions.innerHTML = `<span class="action-hint">Daşı hansı uca qoşaq?</span>
-        <button class="end-button phone-end-button" data-end="left"
-          ${moves.some((move) => move.end === "left") ? "" : "disabled"}>← Sol uc</button>
-        <button class="end-button phone-end-button" data-end="right"
-          ${moves.some((move) => move.end === "right") ? "" : "disabled"}>Sağ uc →</button>`;
-      actions.querySelectorAll(".phone-end-button:not(:disabled)").forEach((button) => {
+    actions.innerHTML = `<span class="action-hint">Daşı hansı uca qoşaq?</span>
+      <button class="end-button phone-end-button" data-end="left"
+        ${moves.some((move) => move.end === "left") ? "" : "disabled"}>← Sol uc</button>
+      <button class="end-button phone-end-button" data-end="right"
+        ${moves.some((move) => move.end === "right") ? "" : "disabled"}>Sağ uc →</button>`;
+    actions.querySelectorAll(".phone-end-button:not(:disabled)").forEach((button) => {
       button.addEventListener("click", () => safely(() => {
-          phoneGame = playPhoneTile(phoneGame, selectedTileId, button.dataset.end);
+        phoneGame = playPhoneTile(phoneGame, selectedTileId, button.dataset.end);
         game = phoneGame;
         selectedTileId = null;
         afterPhoneAction();
@@ -368,15 +475,11 @@ function renderHand() {
       const selected = tile.id === selectedTileId;
       return `<button class="hand-tile ${playable ? "playable" : ""} ${selected ? "selected" : ""}"
         data-tile-id="${tile.id}" aria-label="${tile.a} və ${tile.b}${playable ? ", oynamaq olar" : ""}"
+        draggable="${game.currentPlayer === 0 && playable && phoneGame.status === "playing"}"
         ${game.currentPlayer !== 0 || !playable || phoneGame.status !== "playing" ? "disabled" : ""}>
         ${tileMarkup(tile)}</button>`;
     }).join("");
-    $("#hand").querySelectorAll(".hand-tile:not(:disabled)").forEach((button) => {
-      button.addEventListener("click", () => {
-        selectedTileId = selectedTileId === button.dataset.tileId ? null : button.dataset.tileId;
-        render();
-      });
-    });
+    attachHandTileInteractions();
     return;
   }
   $("#hand-count").textContent = player.hand.length;
@@ -385,13 +488,29 @@ function renderHand() {
     const selected = tile.id === selectedTileId;
     return `<button class="hand-tile ${playable ? "playable" : ""} ${selected ? "selected" : ""}"
       data-tile-id="${tile.id}" aria-label="${tile.a} və ${tile.b}${playable ? ", oynamaq olar" : ""}"
+      draggable="${game.currentPlayer === 0 && playable && game.status === "playing"}"
       ${game.currentPlayer !== 0 || !playable || game.status !== "playing" ? "disabled" : ""}>
       ${tileMarkup(tile)}</button>`;
   }).join("");
+  attachHandTileInteractions();
+}
+
+function attachHandTileInteractions() {
   $("#hand").querySelectorAll(".hand-tile:not(:disabled)").forEach((button) => {
     button.addEventListener("click", () => {
-      selectedTileId = selectedTileId === button.dataset.tileId ? null : button.dataset.tileId;
-      render();
+      if (Date.now() < suppressTileClickUntil) return;
+      selectHandTile(button.dataset.tileId);
+    });
+    button.addEventListener("dragstart", (event) => {
+      draggingTileId = button.dataset.tileId;
+      selectedTileId = draggingTileId;
+      event.dataTransfer?.setData("text/plain", draggingTileId);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+      $("#domino-chain").classList.add("drop-ready");
+    });
+    button.addEventListener("dragend", () => {
+      draggingTileId = null;
+      $("#domino-chain").classList.remove("drop-ready");
     });
   });
 }

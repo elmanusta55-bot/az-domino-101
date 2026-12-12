@@ -43,6 +43,7 @@ export function createGame(playerCount = 2, random = Math.random, scores = [], r
     id: index,
     name: index === 0 ? "Sən" : `Bot ${index}`,
     isHuman: index === 0,
+    team: playerCount === 4 ? index % 2 : index,
     hand: drawPile.splice(0, HAND_SIZE).sort((left, right) => left.a - right.a || left.b - right.b),
     score: scores[index] ?? 0,
   }));
@@ -54,6 +55,9 @@ export function createGame(playerCount = 2, random = Math.random, scores = [], r
 
   return {
     players,
+    teamScores: playerCount === 4
+      ? [players[0].score + players[2].score, players[1].score + players[3].score]
+      : players.map((player) => player.score),
     stock: drawPile,
     board: [firstTile],
     currentPlayer: (opener.playerIndex + 1) % playerCount,
@@ -91,13 +95,15 @@ function completeTurn(state) {
 }
 
 function finishRound(state, winnerIndex) {
-  const points = state.players.reduce((sum, player, index) => (
-    index === winnerIndex ? sum : sum + player.hand.reduce((handSum, tile) => handSum + tile.a + tile.b, 0)
+  const winner = state.players[winnerIndex];
+  const points = state.players.reduce((sum, player) => (
+    player.team === winner.team ? sum : sum + player.hand.reduce((handSum, tile) => handSum + tile.a + tile.b, 0)
   ), 0);
-  state.players[winnerIndex].score += points;
+  winner.score += points;
+  state.teamScores[winner.team] += points;
   state.roundPoints = points;
   state.roundWinner = winnerIndex;
-  state.matchWinner = state.players[winnerIndex].score >= state.target ? winnerIndex : null;
+  state.matchWinner = state.teamScores[winner.team] >= state.target ? winnerIndex : null;
   state.status = state.matchWinner === null ? "roundOver" : "matchOver";
   return state;
 }
@@ -145,10 +151,11 @@ export function passTurn(state) {
   const nextPlayer = (state.currentPlayer + 1) % state.players.length;
   const everyoneBlocked = state.players.every((_, index) => getPlayableTiles(state, index).length === 0);
   if (everyoneBlocked) {
-    const winner = state.players.reduce((best, player) => {
-      const pips = player.hand.reduce((sum, tile) => sum + tile.a + tile.b, 0);
-      return pips < best.pips ? { id: player.id, pips } : best;
-    }, { id: 0, pips: Infinity });
+    const teamPips = state.teamScores.map((_, team) => state.players
+      .filter((player) => player.team === team)
+      .reduce((sum, player) => sum + player.hand.reduce((handSum, tile) => handSum + tile.a + tile.b, 0), 0));
+    const winningTeam = teamPips.indexOf(Math.min(...teamPips));
+    const winner = state.players.find((player) => player.team === winningTeam);
     return finishRound(state, winner.id);
   }
 
