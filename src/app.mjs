@@ -14,7 +14,6 @@ import {
   getPlayableMoves,
   passPhoneTurn,
   playPhoneTile,
-  scoreOpenArms,
   startNextPhoneRound,
 } from "./phone365.mjs";
 import { calculateSnakeLayout } from "./layout.mjs";
@@ -198,7 +197,7 @@ function renderBoard() {
 
 function renderPhoneBoard() {
   $("#stock-count").textContent = `Ehtiyat · ${phoneGame.stock.length}`;
-  const placedTiles = phoneGame.placed.slice(1);
+  const placedTiles = phoneGame.placed;
   const viewport = $("#domino-chain");
   if (placedTiles.length === 0) {
     viewport.replaceChildren();
@@ -323,16 +322,14 @@ function renderPhoneActions(actions) {
     const moves = tile
       ? getPlayableMoves(phoneGame).filter((move) => move.tile.id === selectedTileId)
       : [];
-    actions.innerHTML = `<span class="action-hint">İstiqaməti seç</span>
-      ${["north", "east", "south", "west"].map((direction) => `
-        <button class="end-button phone-arm-button" data-direction="${direction}"
-          ${moves.some((move) => move.direction === direction) ? "" : "disabled"}>
-          ${direction === "north" ? "↑" : direction === "east" ? "→" : direction === "south" ? "↓" : "←"}
-          ${direction === "north" ? "Şimal" : direction === "east" ? "Şərq" : direction === "south" ? "Cənub" : "Qərb"}
-        </button>`).join("")}`;
-    actions.querySelectorAll(".phone-arm-button:not(:disabled)").forEach((button) => {
+      actions.innerHTML = `<span class="action-hint">Daşı hansı uca qoşaq?</span>
+        <button class="end-button phone-end-button" data-end="left"
+          ${moves.some((move) => move.end === "left") ? "" : "disabled"}>← Sol uc</button>
+        <button class="end-button phone-end-button" data-end="right"
+          ${moves.some((move) => move.end === "right") ? "" : "disabled"}>Sağ uc →</button>`;
+      actions.querySelectorAll(".phone-end-button:not(:disabled)").forEach((button) => {
       button.addEventListener("click", () => safely(() => {
-        phoneGame = playPhoneTile(phoneGame, selectedTileId, button.dataset.direction);
+          phoneGame = playPhoneTile(phoneGame, selectedTileId, button.dataset.end);
         game = phoneGame;
         selectedTileId = null;
         afterPhoneAction();
@@ -341,7 +338,7 @@ function renderPhoneActions(actions) {
     return;
   }
   if (getPlayableMoves(phoneGame).length === 0 && phoneGame.stock.length > 0) {
-    actions.innerHTML = '<button class="secondary-button phone-draw-button">Daş götür <span>＋</span></button>';
+    actions.innerHTML = '<button class="secondary-button phone-draw-button">Bazardan daş götür <span>＋</span></button>';
     actions.querySelector(".phone-draw-button").addEventListener("click", () => safely(() => {
       const tile = drawPhoneTile(phoneGame);
       showToast(`${tile.a}–${tile.b} daşı götürdün`);
@@ -350,7 +347,7 @@ function renderPhoneActions(actions) {
     return;
   }
   if (getPlayableMoves(phoneGame).length === 0) {
-    actions.innerHTML = '<button class="secondary-button phone-pass-button">Gedişi ötür <span>→</span></button>';
+    actions.innerHTML = '<button class="secondary-button phone-pass-button">Bazarda daş yoxdur · gedişi ötür <span>→</span></button>';
     actions.querySelector(".phone-pass-button").addEventListener("click", () => safely(() => {
       phoneGame = passPhoneTurn(phoneGame);
       game = phoneGame;
@@ -480,7 +477,7 @@ function runPhoneBotIfNeeded() {
     safely(() => {
       const move = choosePhoneBotMove(phoneGame, phoneDifficulty);
       if (move) {
-        phoneGame = playPhoneTile(phoneGame, move.tile.id, move.direction);
+        phoneGame = playPhoneTile(phoneGame, move.tile.id, move.end);
         game = phoneGame;
         afterPhoneAction();
       } else if (phoneGame.stock.length > 0) {
@@ -534,7 +531,7 @@ document.querySelectorAll(".player-option").forEach((button) => {
         ? "Telefonu aç!<br><span>365-ə çat!</span>"
         : "Bir daş da<br><span>qoy!</span>";
       $(".hero-copy").textContent = gameMode === "phone365"
-        ? "Dörd istiqamətdən oyna, açıq ucları 5-in qatına çevir və 365-ə çat."
+        ? "Sol və sağ uclardan oyna, açıq ucları 5-in qatına çevir və 365-ə çat."
         : "101-ə ilk çatan ol. Əlini qur, rəqibləri oxu, oyunun dadını çıxar.";
       $(".setup-note").textContent = gameMode === "phone365"
         ? "İnternetsiz oynanır · Hesab 365 xaldadır"
@@ -568,12 +565,13 @@ $("#rules-button").addEventListener("click", () => {
     heading.textContent = "Telefon 365 necə oynanır?";
     list.innerHTML = `
       <li>28 daş qarışdırılır. 2 nəfərə 7, 3 və 4 nəfərə 5 daş paylanır.</li>
-      <li>Ən böyük qoşa daş telefon kimi açılır və dörd istiqamətə yerləşir.</li>
-      <li>Ucların dəyərləri cəmi 5-in qatıdırsa, həmin xal oyunçuya yazılır.</li>
+      <li>Əvvəl 2|3 ilə açılır. O yoxdursa 1|1, sonra 2|2-dən 6|6-ya qədər qoşalar növbəti seçimdir; heç biri əldə yoxdursa bazardan açılış daşı çəkilir.</li>
+      <li>Adi zəncirin sol və sağ ucuna uyğun daş qoşulur. Daşın yoxdursa bazardan bir-bir götür; əlindəki daşlardan oynana biləni özün seç.</li>
+      <li>Açıq iki ucun cəmi 5-in qatıdırsa, həmin xal oyunçuya yazılır.</li>
       <li>Hesab 365-ə çatan qalibdir. Tam olaraq 35-ə çatan dərhal oyunu qazanır.</li>
       <li>Raund sonu rəqiblərin əlindəki xallar 5-ə yuvarlaqlaşdırılıb qalibə yazılır.</li>
-      <li>Daş qalmayıbsa və gediş mümkün deyilsə, bütün gedişlər bağlı olduğu halda ən az xalı olan qalib olur.</li>`;
-    note.textContent = "Bu müstəqil MVP qaydalarıdır: qoşa açılış, açıq ucların 5 qatları, raund sonunda qalan xalların ən yaxına yuvarlaqlaşdırılması və 365 hədəfi istifadə olunur.";
+      <li>Bazarda daş qalmayıb və heç kim gediş edə bilmirsə, ən az xal saxlayan qalib olur.</li>`;
+    note.textContent = "365 rejimində açılış, bazardan daş götürmə və xal hesablama 101 rejimindən ayrıdır.";
   } else {
     heading.textContent = "101 necə oynanır?";
     list.innerHTML = `

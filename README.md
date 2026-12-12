@@ -32,7 +32,7 @@ node --test
 ## Rejimlər
 
 - **DOMİNO 101:** mövcud 101 mühərriki və qaydaları qorunur.
-- **TELEFON 365:** ayrıca `src/phone365.mjs` mühərriki, 28 daşlıq dəst, 2 nəfərdə 7 / 3-4 nəfərdə 5 daş, qoşa açılış, dörd açıq istiqamət, 5-in qatı, 35 ani qələbə və 365 hədəfi tətbiq edir.
+- **TELEFON 365:** ayrıca `src/phone365.mjs` mühərriki, 28 daşlıq dəst, 2 nəfərdə 7 / 3-4 nəfərdə 5 daş, 2|3 ilə üstün açılış (yoxdursa 1|1–6|6), adi sol-sağ zəncir, bazardan bir-bir daş götürüb oynana biləni seçmək, açıq iki ucun 5 qatları, 35 ani qələbə və 365 hədəfi tətbiq edir.
 
 Telefon 365 yerli məclislərdə fərqli ev qaydaları ehtiva edə bilər. Cari MVP yekun raund xallarını rəqiblərin qalan daşlarının 5-ə ən yaxın yuvarlaqlaşdırılması kimi hesablayır.
 
