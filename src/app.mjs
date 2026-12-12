@@ -35,6 +35,14 @@ let phoneGame = null;
 let phoneDifficulty = "orta";
 let draggingTileId = null;
 let suppressTileClickUntil = 0;
+let firebaseUser = null;
+initFirebaseAuth((user) => {
+  firebaseUser = user;
+  if (user) {
+    console.log("Onlayn sistem hazırdır:", user.uid);
+  }
+});
+
 
 function pipMarkup(value) {
   const positions = {
