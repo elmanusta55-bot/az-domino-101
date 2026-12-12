@@ -7,6 +7,8 @@ import {
   playTile,
   startNextRound,
 } from "./domino.mjs";
+import { db, auth, initFirebaseAuth } from "./firebase.mjs";
+
 import {
   choosePhoneBotMove,
   createPhoneGame,
