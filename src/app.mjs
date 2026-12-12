@@ -11,7 +11,6 @@ import {
   choosePhoneBotMove,
   createPhoneGame,
   drawPhoneTile,
-  getOpenArms,
   getPlayableMoves,
   passPhoneTurn,
   playPhoneTile,
@@ -199,15 +198,25 @@ function renderBoard() {
 
 function renderPhoneBoard() {
   $("#stock-count").textContent = `Ehtiyat · ${phoneGame.stock.length}`;
-  const arms = getOpenArms(phoneGame);
-  const opening = phoneGame.opening ? tileMarkup(phoneGame.opening.tile, "phone-opening") : "";
-  $("#domino-chain").innerHTML = `
-    <div class="phone-board">
-      ${arms.map((arm) => `<span class="phone-arm phone-arm-${arm.direction}" title="${arm.direction}: ${arm.value}">${arm.value}</span>`).join("")}
-      <span class="phone-center">${opening || '<span class="phone-empty">Telefon</span>'}</span>
-    </div>
-    <div class="phone-placement">${phoneGame.placed.slice(1).map((item) => tileMarkup(item.tile)).join("")}</div>`;
-  $("#domino-chain").scrollLeft = $("#domino-chain").scrollWidth;
+  const placedTiles = phoneGame.placed.slice(1);
+  const viewport = $("#domino-chain");
+  if (placedTiles.length === 0) {
+    viewport.replaceChildren();
+    return;
+  }
+  const layout = calculateSnakeLayout(placedTiles.length, 720, 400);
+  viewport.innerHTML = `<div class="chain-stage">${placedTiles.map(({ tile }, index) => {
+    const position = layout.positions[index];
+    const isDouble = tile.a === tile.b;
+    const renderedWidth = isDouble && position.rotation === 0 ? 30 : position.width;
+    const renderedHeight = isDouble && position.rotation === 0 ? 54 : position.height;
+    const rotation = position.rotation + (isDouble && position.rotation === 0 ? 90 : 0);
+    const lastClass = tile.id === phoneGame.lastPlacedId ? "last-placed" : "";
+    const style = `left:${position.x}px;top:${position.y}px;width:${renderedWidth}px;height:${renderedHeight}px;transform:translate(-50%,-50%) rotate(${rotation}deg);`;
+    return tileMarkup(tile, `snake-tile ${isDouble ? "double-tile" : ""} ${lastClass}`, style);
+  }).join("")}</div>`;
+  setupBoardPanZoom(viewport);
+  requestAnimationFrame(() => fitBoardToViewport(viewport));
 }
 
 function renderActions() {
@@ -403,9 +412,7 @@ function renderTurn() {
   } else {
     label.textContent = `Növbə ${current.name}-də`;
   }
-  $("#round-label").textContent = gameMode === "phone365"
-    ? `${game.roundNumber}-Cİ ƏL · ${game.target} HƏDƏF`
-    : `${game.roundNumber}-Cİ ƏL`;
+  $("#round-label").textContent = `${game.roundNumber}-Cİ ƏL`;
 }
 
 function render() {
