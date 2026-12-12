@@ -39,3 +39,22 @@ test("layout turns into a 90-degree serpentine for long chains", () => {
   assert.ok(layout.positions.some((position) => position.direction === "west"));
   assert.ok(layout.positions.some((position) => position.direction === "north"));
 });
+
+test("doubles are perpendicular to the chain and retain collision-free bounds", () => {
+  const doubleIndexes = Array.from({ length: 28 }, (_, index) => index);
+  const layout = calculateSnakeLayout(28, 720, 400, doubleIndexes);
+
+  for (const [index, position] of layout.positions.entries()) {
+    const followsHorizontalChain = position.direction === "east" || position.direction === "west";
+    assert.equal(position.rotation === 90, followsHorizontalChain);
+    assert.equal(position.width, followsHorizontalChain ? 30 : 54);
+    assert.equal(position.height, followsHorizontalChain ? 54 : 30);
+    for (let otherIndex = index + 1; otherIndex < layout.positions.length; otherIndex += 1) {
+      assert.equal(overlaps(position, layout.positions[otherIndex]), false);
+    }
+    assert.ok(position.x - position.width / 2 >= 0);
+    assert.ok(position.y - position.height / 2 >= 0);
+    assert.ok(position.x + position.width / 2 <= 720);
+    assert.ok(position.y + position.height / 2 <= 400);
+  }
+});

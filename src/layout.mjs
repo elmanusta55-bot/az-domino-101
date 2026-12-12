@@ -3,14 +3,15 @@ export const TILE_HEIGHT = 30;
 export const TURN_TILE_WIDTH = 30;
 export const TURN_TILE_HEIGHT = 54;
 
-export function calculateSnakeLayout(count, width = 720, height = 400) {
+export function calculateSnakeLayout(count, width = 720, height = 400, doubleIndexes = []) {
   if (!Number.isInteger(count) || count < 0) throw new RangeError("Daş sayı mənfi ola bilməz.");
   if (count === 0) return { positions: [], bounds: { left: 0, top: 0, right: 0, bottom: 0 }, scale: 1 };
 
+  const doubles = new Set(doubleIndexes);
   const margin = 34;
   const step = 58;
   const horizontalCapacity = Math.max(5, Math.min(8, Math.floor((width - margin * 2) / step)));
-  const verticalCapacity = Math.max(4, Math.min(5, Math.floor((height - margin * 2) / step)));
+  const verticalCapacity = Math.max(3, Math.min(4, Math.floor((height - margin * 2) / step)));
   const segments = [];
   let remaining = count;
   let direction = "east";
@@ -30,16 +31,16 @@ export function calculateSnakeLayout(count, width = 720, height = 400) {
   for (const segment of segments) {
     for (let index = 0; index < segment.length; index += 1) {
       const isHorizontal = segment.direction === "east" || segment.direction === "west";
-      const isTurn = index === 0 && positions.length > 0;
+      const isDouble = doubles.has(positions.length);
+      const rotation = (isHorizontal ? 0 : 90) + (isDouble ? 90 : 0);
+      const isVertical = rotation % 180 === 90;
       positions.push({
-        x: isTurn && segment.direction === "south"
-          ? x - (isHorizontal ? 0 : 0)
-          : x,
+        x,
         y,
         direction: segment.direction,
-        rotation: isHorizontal ? 0 : 90,
-        width: isHorizontal ? TILE_WIDTH : TURN_TILE_WIDTH,
-        height: isHorizontal ? TILE_HEIGHT : TURN_TILE_HEIGHT,
+        rotation: rotation % 180,
+        width: isVertical ? TILE_HEIGHT : TILE_WIDTH,
+        height: isVertical ? TILE_WIDTH : TILE_HEIGHT,
       });
 
       if (index < segment.length - 1) {

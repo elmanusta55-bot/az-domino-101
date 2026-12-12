@@ -283,17 +283,19 @@ function renderBoard() {
   $("#stock-count").textContent = `Ehtiyat · ${game.stock.length}`;
   const viewport = $("#domino-chain");
   setupBoardDrop(viewport);
-  const layout = calculateSnakeLayout(game.board.length, 720, 400);
+  const layout = calculateSnakeLayout(
+    game.board.length,
+    720,
+    400,
+    game.board.flatMap((tile, index) => tile.a === tile.b ? [index] : []),
+  );
   viewport.innerHTML = `<div class="chain-stage">${game.board.map((tile, index) => {
     const position = layout.positions[index];
     const doubleClass = tile.a === tile.b ? "double-tile" : "";
     const lastClass = tile.id === game.lastPlacedId ? "last-placed" : "";
-    const isDouble = tile.a === tile.b;
-    const renderedWidth = isDouble && position.rotation === 0 ? 30 : position.width;
-    const renderedHeight = isDouble && position.rotation === 0 ? 54 : position.height;
-    const rotation = position.rotation + (isDouble && position.rotation === 0 ? 90 : 0);
-    const style = `left:${position.x}px;top:${position.y}px;width:${renderedWidth}px;height:${renderedHeight}px;transform:translate(-50%,-50%) rotate(${rotation}deg);`;
-    return tileMarkup(tile, `snake-tile ${doubleClass} ${lastClass}`, style);
+    const orientationClass = position.rotation === 90 ? "vertical-tile" : "";
+    const style = `left:${position.x}px;top:${position.y}px;width:${position.width}px;height:${position.height}px;transform:translate(-50%,-50%);`;
+    return tileMarkup(tile, `snake-tile ${doubleClass} ${orientationClass} ${lastClass}`, style);
   }).join("")}</div>`;
   setupBoardPanZoom(viewport);
   requestAnimationFrame(() => fitBoardToViewport(viewport));
@@ -308,16 +310,19 @@ function renderPhoneBoard() {
     viewport.replaceChildren();
     return;
   }
-  const layout = calculateSnakeLayout(placedTiles.length, 720, 400);
+  const layout = calculateSnakeLayout(
+    placedTiles.length,
+    720,
+    400,
+    placedTiles.flatMap(({ tile }, index) => tile.a === tile.b ? [index] : []),
+  );
   viewport.innerHTML = `<div class="chain-stage">${placedTiles.map(({ tile }, index) => {
     const position = layout.positions[index];
     const isDouble = tile.a === tile.b;
-    const renderedWidth = isDouble && position.rotation === 0 ? 30 : position.width;
-    const renderedHeight = isDouble && position.rotation === 0 ? 54 : position.height;
-    const rotation = position.rotation + (isDouble && position.rotation === 0 ? 90 : 0);
     const lastClass = tile.id === phoneGame.lastPlacedId ? "last-placed" : "";
-    const style = `left:${position.x}px;top:${position.y}px;width:${renderedWidth}px;height:${renderedHeight}px;transform:translate(-50%,-50%) rotate(${rotation}deg);`;
-    return tileMarkup(tile, `snake-tile ${isDouble ? "double-tile" : ""} ${lastClass}`, style);
+    const orientationClass = position.rotation === 90 ? "vertical-tile" : "";
+    const style = `left:${position.x}px;top:${position.y}px;width:${position.width}px;height:${position.height}px;transform:translate(-50%,-50%);`;
+    return tileMarkup(tile, `snake-tile ${isDouble ? "double-tile" : ""} ${orientationClass} ${lastClass}`, style);
   }).join("")}</div>`;
   setupBoardPanZoom(viewport);
   requestAnimationFrame(() => fitBoardToViewport(viewport));
